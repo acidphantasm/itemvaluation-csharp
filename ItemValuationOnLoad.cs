@@ -1,63 +1,53 @@
+namespace ItemValuation;
+
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
+using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
-using SPTarkov.Server.Core.Helpers;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Helpers.Ragfair;
+using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Mod;
-using SPTarkov.Server.Core.Models.Utils;
-using SPTarkov.Server.Core.Servers;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Services.Locales;
 using SPTarkov.Server.Core.Utils;
 using SPTarkov.Server.Core.Utils.Cloners;
-using Path = System.IO.Path;
+using Path=System.IO.Path;
 
-namespace _itemValuation;
 
-public record ModMetadata : AbstractModMetadata
-{
-    public override string ModGuid { get; init; } = "com.acidphantasm.itemvaluation";
-    public override string Name { get; init; } = "Item Valuation";
-    public override string Author { get; init; } = "acidphantasm";
-    public override List<string>? Contributors { get; init; }
-    public override SemanticVersioning.Version Version { get; init; } = new("2.0.1");
-    public override SemanticVersioning.Range SptVersion { get; init; } = new("~4.0.12");
-    public override List<string>? Incompatibilities { get; init; } = ["com.odt.iteminfo"];
-    public override Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
-    public override string? Url { get; init; }
-    public override bool? IsBundleMod { get; init; }
-    public override string? License { get; init; } = "MIT";
-}
 
-[Injectable(TypePriority = OnLoadOrder.PostSptModLoader + 100)]
-public class ItemValuation(
-    ISptLogger<ItemValuation> logger,
-    DatabaseService databaseService,
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 100)]
+public class ItemValuationOnLoad(
+    ISptLogger<ItemValuationOnLoad> logger,
+    TemplateTable templateTable,
+    TradersTable tradersTable,
+    LocaleTable localeTable,
     LocaleService localeService,
     ItemHelper itemHelper,
-    ConfigServer configServer,
+    RagfairConfig ragfairConfig,
     PresetHelper presetHelper,
     RandomUtil randomUtil,
     HandbookHelper handbookHelper,
     RagfairServerHelper ragfairServerHelper,
-    ModHelper modHelper,
     FileUtil fileUtil,
     IReadOnlyList<SptMod> installedMods,
-    ICloner cloner)
+    ICloner cloner,
+    ItemValuationModConfig modConfig)
     : IOnLoad
 {
     private Dictionary<MongoId, double>? _originalPrices;
     private Dictionary<string, string>? _originalLocales;
-    private ModConfig? _modConfig;
     private bool _colourConverterInstalled;
     private bool _liveFleaPricesInstalled;
 
     private int _itemsUpdated = 0;
-    
-    private readonly RagfairConfig _ragfairConfig = configServer.GetConfig<RagfairConfig>();
 
     private readonly Dictionary<MongoId, TraderPriceTableDetails> _highestTraderPriceItems = new();
     
@@ -91,11 +81,8 @@ public class ItemValuation(
         "shoulder_r"
     ];
 
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken token)
     {
-        var pathToMod = modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly());
-        _modConfig = modHelper.GetJsonDataFromFile<ModConfig>(pathToMod, "config.json");
-        
         _colourConverterInstalled = IsColourConverterInstalled();
         _liveFleaPricesInstalled = IsLiveFleaPricesInstalled();
         if (!_colourConverterInstalled) MakeAdjustmentsForColourConverterMissing();
@@ -104,41 +91,48 @@ public class ItemValuation(
         SetColours(true);
 
         if (!_liveFleaPricesInstalled) return Task.CompletedTask;
-        var updateTask = new Task(async () =>
+        _ = Task.Run(async () =>
         {
-            while (true)
+            while (!token.IsCancellationRequested)
             {
-                Thread.Sleep(60 * 60 * 1000);
-                SetColours();
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(60), token);
+                    SetColours();
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
             }
-        });
-        updateTask.Start();
+        }, token);
 
         return Task.CompletedTask;
     }
+    
     private void StoreOriginalTables()
     {
-        _originalPrices = cloner.Clone(databaseService.GetPrices());
+        _originalPrices = cloner.Clone(templateTable.Prices);
         _originalLocales = cloner.Clone(localeService.GetLocaleDb());
     }
 
     private void MakeAdjustmentsForColourConverterMissing()
     {
-        _modConfig.BadColour = "grey";
-        _modConfig.PoorColour = "default";
-        _modConfig.FairColour = "green";
-        _modConfig.GoodColour = "blue";
-        _modConfig.VeryGoodColour = "violet";
-        _modConfig.ExceptionalColour = "yellow";
-        _modConfig.FleaBannedColour = "tracerRed";
-        logger.Info("ColorConverterAPI is not found. If you want custom colours, install ColorConverterAPI.");
+        modConfig.BadColour = "grey";
+        modConfig.PoorColour = "default";
+        modConfig.FairColour = "green";
+        modConfig.GoodColour = "blue";
+        modConfig.VeryGoodColour = "violet";
+        modConfig.ExceptionalColour = "yellow";
+        modConfig.FleaBannedColour = "tracerRed";
+        logger.Warning("[ItemValuation] ColorConverterAPI is not found. If you want custom colours, install ColorConverterAPI.");
     }
     private void SetColours(bool firstRun = false)
     {
         var sw = Stopwatch.StartNew();
-        var itemTable = databaseService.GetItems();
-        var priceTable = databaseService.GetPrices();
-        var handbookTable = databaseService.GetHandbook();
+        var itemTable = templateTable.Items;
+        var priceTable = templateTable.Prices;
+        var handbookTable = templateTable.Handbook;
         
         var baseClasses = typeof(BaseClasses).GetFields(BindingFlags.Static | BindingFlags.Public)
             .Select(x => x.GetValue(null)).Cast<MongoId>();
@@ -168,13 +162,13 @@ public class ItemValuation(
                 price = handbookTable.Items.Find(x => x.Id == mongoId)?.Price ?? 1;
             }
             
-            foreach (var (key, value) in _ragfairConfig.Dynamic.UnreasonableModPrices)
+            foreach (var (key, value) in ragfairConfig.Dynamic.UnreasonableModPrices)
             {
                 if (!itemHelper.IsOfBaseclass(mongoId, key)) continue;
                 if (price > handBookPrice *
-                    _ragfairConfig.Dynamic.UnreasonableModPrices[key].HandbookPriceOverMultiplier)
+                    ragfairConfig.Dynamic.UnreasonableModPrices[key].HandbookPriceOverMultiplier)
                 {
-                    price = handBookPrice * _ragfairConfig.Dynamic.UnreasonableModPrices[key].NewPriceHandbookMultiplier;
+                    price = handBookPrice * ragfairConfig.Dynamic.UnreasonableModPrices[key].NewPriceHandbookMultiplier;
                 }
             }
 
@@ -284,7 +278,7 @@ public class ItemValuation(
 
         var time = sw.ElapsedMilliseconds;
         sw.Stop();
-        _originalPrices = cloner.Clone(databaseService.GetPrices());
+        _originalPrices = cloner.Clone(templateTable.Prices);
         Console.WriteLine($"[Item Valuation] Updated {_itemsUpdated} items in {time} ms");
         _itemsUpdated = 0;
     }
@@ -292,7 +286,7 @@ public class ItemValuation(
     private TraderPriceTableDetails? GetHighestTraderPriceRouble(MongoId itemId)
     {
         var preset = presetHelper.GetDefaultPreset(itemId);
-        var traders = databaseService.GetTraders();
+        var traders = tradersTable;
         var actualHandbookPrice = handbookHelper.GetTemplatePrice(itemId);
 
         if (_highestTraderPriceItems.TryGetValue(itemId, out var highestPriceDetails)) return highestPriceDetails;
@@ -346,7 +340,7 @@ public class ItemValuation(
             return;
         }
         
-        foreach (var (locale, entry) in databaseService.GetLocales().Global)
+        foreach (var (locale, entry) in localeTable.Global)
         {
             var priceType = perSlotDescription ? "Per Slot:" : "Total:";
             
@@ -359,7 +353,7 @@ public class ItemValuation(
                 : "";
             
             var newDescription =
-                _modConfig.UseTraderPriceColours && traderPrice.traderPrice > 0
+                modConfig.UseTraderPriceColours && traderPrice.traderPrice > 0
                     ? $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.traderName}\n {fleaText} \n\n {originalDescription}"
                     : $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}\n {fleaText} \n\n {originalDescription}";
 
@@ -370,7 +364,7 @@ public class ItemValuation(
                 return transformer;
             });
 
-            if (itemHelper.IsOfBaseclass(itemId, BaseClasses.AMMO) && _modConfig.DamageAndPenStatsInName)
+            if (itemHelper.IsOfBaseclass(itemId, BaseClasses.AMMO) && modConfig.DamageAndPenStatsInName)
             {
                 var ammoDetails = itemHelper.GetItem(itemId);
                 if (ammoDetails.Key.Equals(true))
@@ -387,7 +381,7 @@ public class ItemValuation(
                         return transformer;
                     });
 
-                    if (_modConfig.DamageAndPenStatsInShortNameWarningTiny)
+                    if (modConfig.DamageAndPenStatsInShortNameWarningTiny)
                     {
                         var originalShortName = _originalLocales[$"{itemId} ShortName"];
                         var newShortName = $"<sup><color=#808080>[{damage}/{penetration}]</color></sup> {originalShortName}";
@@ -419,62 +413,62 @@ public class ItemValuation(
 
     private string GetItemColour(double? pricePerSlot, bool availableOnFlea, string? oldBackgroundColour)
     {
-        if (_modConfig.ColourFleaBannedItems && !availableOnFlea) return _modConfig.FleaBannedColour;
-        if (!_modConfig.ColourNormalItems) return oldBackgroundColour;
-        if (pricePerSlot < _modConfig.BadItemPerSlotMaxValue) return _modConfig.BadColour;
-        if (pricePerSlot < _modConfig.PoorItemPerSlotMaxValue) return _modConfig.PoorColour;
-        if (pricePerSlot < _modConfig.FairItemPerSlotMaxValue) return _modConfig.FairColour;
-        if (pricePerSlot < _modConfig.GoodItemPerSlotMaxValue) return _modConfig.GoodColour;
-        if (pricePerSlot < _modConfig.VeryGoodItemPerSlotMaxValue) return _modConfig.VeryGoodColour;
-        return _modConfig.ExceptionalColour;
+        if (modConfig.ColourFleaBannedItems && !availableOnFlea) return modConfig.FleaBannedColour;
+        if (!modConfig.ColourNormalItems) return oldBackgroundColour;
+        if (pricePerSlot < modConfig.BadItemPerSlotMaxValue) return modConfig.BadColour;
+        if (pricePerSlot < modConfig.PoorItemPerSlotMaxValue) return modConfig.PoorColour;
+        if (pricePerSlot < modConfig.FairItemPerSlotMaxValue) return modConfig.FairColour;
+        if (pricePerSlot < modConfig.GoodItemPerSlotMaxValue) return modConfig.GoodColour;
+        if (pricePerSlot < modConfig.VeryGoodItemPerSlotMaxValue) return modConfig.VeryGoodColour;
+        return modConfig.ExceptionalColour;
     }
 
     private string GetKeyColour(double pricePerSlot, bool availableOnFlea, string? oldBackgroundColour)
     {
-        if (_modConfig.ColourFleaBannedKeys && !availableOnFlea) return _modConfig.FleaBannedColour;
-        if (!_modConfig.ColourKeys) return oldBackgroundColour;
-        if (pricePerSlot < _modConfig.BadKeyMaxValue) return _modConfig.BadColour;
-        if (pricePerSlot < _modConfig.PoorKeyMaxValue) return _modConfig.PoorColour;
-        if (pricePerSlot < _modConfig.FairKeyMaxValue) return _modConfig.FairColour;
-        if (pricePerSlot < _modConfig.GoodKeyMaxValue) return _modConfig.GoodColour;
-        if (pricePerSlot < _modConfig.VeryGoodKeyMaxValue) return _modConfig.VeryGoodColour;
-        return _modConfig.ExceptionalColour;
+        if (modConfig.ColourFleaBannedKeys && !availableOnFlea) return modConfig.FleaBannedColour;
+        if (!modConfig.ColourKeys) return oldBackgroundColour;
+        if (pricePerSlot < modConfig.BadKeyMaxValue) return modConfig.BadColour;
+        if (pricePerSlot < modConfig.PoorKeyMaxValue) return modConfig.PoorColour;
+        if (pricePerSlot < modConfig.FairKeyMaxValue) return modConfig.FairColour;
+        if (pricePerSlot < modConfig.GoodKeyMaxValue) return modConfig.GoodColour;
+        if (pricePerSlot < modConfig.VeryGoodKeyMaxValue) return modConfig.VeryGoodColour;
+        return modConfig.ExceptionalColour;
     }
 
     private string GetArmourColour(int armourClass, bool availableOnFlea, string? oldBackgroundColour)
     {
-        if (_modConfig.ColourFleaBannedArmour && !availableOnFlea) return _modConfig.FleaBannedColour;
-        if (!_modConfig.ColourArmours) return oldBackgroundColour;
-        if (armourClass <= _modConfig.BadArmourMaxPlateClass) return _modConfig.BadColour;
-        if (armourClass <= _modConfig.PoorArmourMaxPlateClass) return _modConfig.PoorColour;
-        if (armourClass <= _modConfig.FairArmourMaxPlateClass) return _modConfig.FairColour;
-        if (armourClass <= _modConfig.GoodArmourMaxPlateClass) return _modConfig.GoodColour;
-        if (armourClass <= _modConfig.VeryGoodArmourMaxPlateClass) return _modConfig.VeryGoodColour;
-        return _modConfig.ExceptionalColour;
+        if (modConfig.ColourFleaBannedArmour && !availableOnFlea) return modConfig.FleaBannedColour;
+        if (!modConfig.ColourArmours) return oldBackgroundColour;
+        if (armourClass <= modConfig.BadArmourMaxPlateClass) return modConfig.BadColour;
+        if (armourClass <= modConfig.PoorArmourMaxPlateClass) return modConfig.PoorColour;
+        if (armourClass <= modConfig.FairArmourMaxPlateClass) return modConfig.FairColour;
+        if (armourClass <= modConfig.GoodArmourMaxPlateClass) return modConfig.GoodColour;
+        if (armourClass <= modConfig.VeryGoodArmourMaxPlateClass) return modConfig.VeryGoodColour;
+        return modConfig.ExceptionalColour;
     }
 
     private string GetWeaponColour(double price, bool availableOnFlea, string? oldBackgroundColour)
     {
-        if (_modConfig.ColourFleaBannedWeapons && !availableOnFlea) return _modConfig.FleaBannedColour;
-        if (!_modConfig.ColourWeapons) return oldBackgroundColour;
-        if (price < _modConfig.BadWeaponMaxValue) return _modConfig.BadColour;
-        if (price < _modConfig.PoorWeaponMaxValue) return _modConfig.PoorColour;
-        if (price < _modConfig.FairWeaponMaxValue) return _modConfig.FairColour;
-        if (price < _modConfig.GoodWeaponMaxValue) return _modConfig.GoodColour;
-        if (price < _modConfig.VeryGoodWeaponMaxValue) return _modConfig.VeryGoodColour;
-        return _modConfig.ExceptionalColour;
+        if (modConfig.ColourFleaBannedWeapons && !availableOnFlea) return modConfig.FleaBannedColour;
+        if (!modConfig.ColourWeapons) return oldBackgroundColour;
+        if (price < modConfig.BadWeaponMaxValue) return modConfig.BadColour;
+        if (price < modConfig.PoorWeaponMaxValue) return modConfig.PoorColour;
+        if (price < modConfig.FairWeaponMaxValue) return modConfig.FairColour;
+        if (price < modConfig.GoodWeaponMaxValue) return modConfig.GoodColour;
+        if (price < modConfig.VeryGoodWeaponMaxValue) return modConfig.VeryGoodColour;
+        return modConfig.ExceptionalColour;
     }
 
     private string GetAmmoColour(int? penetration, bool availableOnFlea, string? oldBackgroundColour)
     {
-        if (_modConfig.ColourFleaBannedAmmo && !availableOnFlea) return _modConfig.FleaBannedColour;
-        if (!_modConfig.ColourAmmo) return oldBackgroundColour;
-        if (penetration <= _modConfig.BadAmmoMaxPen) return _modConfig.BadColour;
-        if (penetration <= _modConfig.PoorAmmoMaxPen) return _modConfig.PoorColour;
-        if (penetration <= _modConfig.FairAmmoMaxPen) return _modConfig.FairColour;
-        if (penetration <= _modConfig.GoodAmmoMaxPen) return _modConfig.GoodColour;
-        if (penetration <= _modConfig.VeryGoodAmmoMaxPen) return _modConfig.VeryGoodColour;
-        return _modConfig.ExceptionalColour;
+        if (modConfig.ColourFleaBannedAmmo && !availableOnFlea) return modConfig.FleaBannedColour;
+        if (!modConfig.ColourAmmo) return oldBackgroundColour;
+        if (penetration <= modConfig.BadAmmoMaxPen) return modConfig.BadColour;
+        if (penetration <= modConfig.PoorAmmoMaxPen) return modConfig.PoorColour;
+        if (penetration <= modConfig.FairAmmoMaxPen) return modConfig.FairColour;
+        if (penetration <= modConfig.GoodAmmoMaxPen) return modConfig.GoodColour;
+        if (penetration <= modConfig.VeryGoodAmmoMaxPen) return modConfig.VeryGoodColour;
+        return modConfig.ExceptionalColour;
     }
     
     private MinMax<int> GetMinMaxArmorPlateClass(IEnumerable<TemplateItem> platePool)
@@ -497,7 +491,7 @@ public class ItemValuation(
 
     private bool IsColourConverterInstalled()
     {
-        var pluginName = "rairai.colorconverterapi.dll";
+        var pluginName = "RaiRai.ColorConverterAPI.dll";
         try
         {
             var currentDirectory = Directory.GetCurrentDirectory();
@@ -528,59 +522,4 @@ public class TraderPriceTableDetails
 {
     public double traderPrice;
     public string traderName;
-}
-
-public class ModConfig
-{
-    public bool UseTraderPriceColours { get; set; }
-    
-    public bool ColourNormalItems { get; set; }
-    public bool ColourFleaBannedItems { get; set; }
-    public double BadItemPerSlotMaxValue { get; set; }
-    public double PoorItemPerSlotMaxValue { get; set; }
-    public double FairItemPerSlotMaxValue { get; set; }
-    public double GoodItemPerSlotMaxValue { get; set; }
-    public double VeryGoodItemPerSlotMaxValue { get; set; }
-    
-    public bool ColourKeys { get; set; }
-    public bool ColourFleaBannedKeys { get; set; }
-    public double BadKeyMaxValue { get; set; }
-    public double PoorKeyMaxValue { get; set; }
-    public double FairKeyMaxValue { get; set; }
-    public double GoodKeyMaxValue { get; set; }
-    public double VeryGoodKeyMaxValue { get; set; }
-    
-    public bool DamageAndPenStatsInName { get; set; }
-    public bool DamageAndPenStatsInShortNameWarningTiny { get; set; }
-    public bool ColourAmmo { get; set; }
-    public bool ColourFleaBannedAmmo { get; set; }
-    public double BadAmmoMaxPen { get; set; }
-    public double PoorAmmoMaxPen { get; set; }
-    public double FairAmmoMaxPen { get; set; }
-    public double GoodAmmoMaxPen { get; set; }
-    public double VeryGoodAmmoMaxPen { get; set; }
-    
-    public bool ColourWeapons { get; set; }
-    public bool ColourFleaBannedWeapons { get; set; }
-    public double BadWeaponMaxValue { get; set; }
-    public double PoorWeaponMaxValue { get; set; }
-    public double FairWeaponMaxValue { get; set; }
-    public double GoodWeaponMaxValue { get; set; }
-    public double VeryGoodWeaponMaxValue { get; set; }
-    
-    public bool ColourArmours { get; set; }
-    public bool ColourFleaBannedArmour { get; set; }
-    public int BadArmourMaxPlateClass { get; set; }
-    public int PoorArmourMaxPlateClass { get; set; }
-    public int FairArmourMaxPlateClass { get; set; }
-    public int GoodArmourMaxPlateClass { get; set; }
-    public int VeryGoodArmourMaxPlateClass { get; set; }
-    
-    public required string BadColour { get; set; }
-    public required string PoorColour { get; set; }
-    public required string FairColour { get; set; }
-    public required string GoodColour { get; set; }
-    public required string VeryGoodColour { get; set; }
-    public required string ExceptionalColour { get; set; }
-    public required string FleaBannedColour { get; set; }
 }
