@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SPTushonka.Server.Core" Version="4.1.3" />
+    <!-- Compile the production reducer itself; no Unity runtime is needed for these tests. -->
+    <Compile Include="..\FleaMinimums.cs" Link="FleaMinimums.cs" />
+  </ItemGroup>
+</Project>

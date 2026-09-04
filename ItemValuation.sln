@@ -2,12 +2,18 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "acidphantasm-itemvaluation", "acidphantasm-itemvaluation.csproj", "{6EC83B2A-7ABE-4C45-8BA3-2EC36CD32423}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ItemValuation.Client", "Client\ItemValuation.Client.csproj", "{2F03F603-B780-4498-9291-B5707987EA12}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2F03F603-B780-4498-9291-B5707987EA12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2F03F603-B780-4498-9291-B5707987EA12}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2F03F603-B780-4498-9291-B5707987EA12}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2F03F603-B780-4498-9291-B5707987EA12}.Release|Any CPU.Build.0 = Release|Any CPU
 		{6EC83B2A-7ABE-4C45-8BA3-2EC36CD32423}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{6EC83B2A-7ABE-4C45-8BA3-2EC36CD32423}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6EC83B2A-7ABE-4C45-8BA3-2EC36CD32423}.Release|Any CPU.ActiveCfg = Release|Any CPU

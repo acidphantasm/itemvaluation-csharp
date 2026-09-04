@@ -42,7 +42,6 @@ public class ItemValuationOnLoad(
     ItemValuationModConfig modConfig)
     : IOnLoad
 {
-    private Dictionary<MongoId, double>? _originalPrices;
     private Dictionary<string, string>? _originalLocales;
     private bool _colourConverterInstalled;
     private bool _liveFleaPricesInstalled;
@@ -88,7 +87,7 @@ public class ItemValuationOnLoad(
         if (!_colourConverterInstalled) MakeAdjustmentsForColourConverterMissing();
         
         StoreOriginalTables();
-        SetColours(true);
+        SetColours();
 
         if (!_liveFleaPricesInstalled) return Task.CompletedTask;
         _ = Task.Run(async () =>
@@ -112,7 +111,6 @@ public class ItemValuationOnLoad(
     
     private void StoreOriginalTables()
     {
-        _originalPrices = cloner.Clone(templateTable.Prices);
         _originalLocales = cloner.Clone(localeService.GetLocaleDb());
     }
 
@@ -127,7 +125,9 @@ public class ItemValuationOnLoad(
         modConfig.FleaBannedColour = "tracerRed";
         logger.Warning("[ItemValuation] ColorConverterAPI is not found. If you want custom colours, install ColorConverterAPI.");
     }
-    private void SetColours(bool firstRun = false)
+    // Re-evaluate every template when market prices refresh. A preset's value can change when a
+    // component changes price even if the root template's own price has stayed the same.
+    private void SetColours()
     {
         var sw = Stopwatch.StartNew();
         var itemTable = templateTable.Items;
@@ -141,74 +141,40 @@ public class ItemValuationOnLoad(
         {
             if (itemHelper.IsOfBaseclasses(mongoId, _bannedBaseClasses)) continue;
             if (templateItem.Parent.IsEmpty || baseClasses.Contains(mongoId)) continue;
-            if (!firstRun)
-            {
-                if (!_originalPrices.TryGetValue(mongoId, out var originalPrice) || !priceTable.TryGetValue(mongoId, out var newPrice))
-                    continue;
-
-                if ((int)originalPrice == (int)newPrice)
-                    continue;
-            }
-            
-            double price = 0;
-            var handBookPrice = handbookTable.Items.Find(x => x.Id == mongoId)?.Price ?? 1;
-            
-            if (priceTable.TryGetValue(mongoId, out var pricesPrice))
-            {
-                price = pricesPrice;
-            }
-            else
-            {
-                price = handbookTable.Items.Find(x => x.Id == mongoId)?.Price ?? 1;
-            }
-            
-            foreach (var (key, value) in ragfairConfig.Dynamic.UnreasonableModPrices)
-            {
-                if (!itemHelper.IsOfBaseclass(mongoId, key)) continue;
-                if (price > handBookPrice *
-                    ragfairConfig.Dynamic.UnreasonableModPrices[key].HandbookPriceOverMultiplier)
-                {
-                    price = handBookPrice * ragfairConfig.Dynamic.UnreasonableModPrices[key].NewPriceHandbookMultiplier;
-                }
-            }
-
+            // Server-side colours describe the default preset, not a player's concrete item.
+            // Instance-specific valuation is handled separately by the client integration.
+            var preset = presetHelper.GetDefaultPreset(mongoId);
+            var fleaPrice = GetFleaPrice(mongoId, preset?.Items, priceTable, handbookTable);
             var traderPriceInfo = GetHighestTraderPriceRouble(mongoId);
-
-            if (traderPriceInfo is null)
-            {
-                continue;
-            }
-
-            var height = itemTable[mongoId].Properties.Height;
-            var width = itemTable[mongoId].Properties.Width;
-
-            if (height is null || width is null) continue;
-            
-            var pricePerSlot = (double)Math.Round(price / (height.Value * width.Value));
+            var slotCount = GetSlotCount(templateItem, preset?.Items);
+            var fleaPricePerSlot = Math.Round(fleaPrice / slotCount);
+            var traderPrice = traderPriceInfo?.traderPrice ?? 0;
+            var traderPricePerSlot = Math.Round(traderPrice / slotCount);
+            // Apply the selected price source to both total-value and per-slot colour thresholds.
+            // A missing trader quote must not prevent an otherwise valid item from being coloured.
+            var colourPrice = modConfig.UseTraderPriceColours && traderPrice > 0 ? traderPrice : fleaPrice;
+            var colourPricePerSlot = modConfig.UseTraderPriceColours && traderPrice > 0
+                ? traderPricePerSlot
+                : fleaPricePerSlot;
             var validFleaItem = ragfairServerHelper.IsItemValidRagfairItem(itemHelper.GetItem(mongoId));
 
             var newBackgroundColour = String.Empty;
             var oldBackgroundColour = itemTable[mongoId].Properties.BackgroundColor;
-            double descriptionPrice = 0;
             var addDescription = false;
-            var perSlotDescription = false;
             if (itemHelper.IsOfBaseclass(mongoId, BaseClasses.WEAPON))
             {
-                newBackgroundColour = GetWeaponColour(price, validFleaItem, oldBackgroundColour);
-                descriptionPrice = price;
+                newBackgroundColour = GetWeaponColour(colourPrice, validFleaItem, oldBackgroundColour);
                 addDescription = true;
             }
             else if (itemHelper.IsOfBaseclass(mongoId, BaseClasses.AMMO))
             {
                 var penetrationValue = itemTable[mongoId].Properties.PenetrationPower;
                 newBackgroundColour = GetAmmoColour(penetrationValue, validFleaItem, oldBackgroundColour);
-                descriptionPrice = price;
                 addDescription = true;
             }
             else if (itemHelper.IsOfBaseclass(mongoId, BaseClasses.KEY))
             {
-                newBackgroundColour = GetKeyColour(price, validFleaItem, oldBackgroundColour);
-                descriptionPrice = price;
+                newBackgroundColour = GetKeyColour(colourPrice, validFleaItem, oldBackgroundColour);
                 addDescription = true;
             }
             else if (itemHelper.IsOfBaseclasses(mongoId, [BaseClasses.ARMORED_EQUIPMENT, BaseClasses.VEST]))
@@ -219,8 +185,8 @@ public class ItemValuationOnLoad(
                     var itemSlots = itemTable[mongoId].Properties?.Slots;
                     if (itemSlots == null || !itemSlots.Any(slot => _validArmourSlots.Contains(slot.Name.ToLowerInvariant())))
                     {
-                        newBackgroundColour = GetItemColour(pricePerSlot, validFleaItem, oldBackgroundColour);
-                        FinalizeItemAndLocales(pricePerSlot, validFleaItem, mongoId, traderPriceInfo, true);
+                        newBackgroundColour = GetItemColour(colourPricePerSlot, validFleaItem, oldBackgroundColour);
+                        FinalizeItemAndLocales(fleaPrice, slotCount, validFleaItem, mongoId, traderPriceInfo);
                         itemTable[mongoId].Properties.BackgroundColor = newBackgroundColour;
                         _itemsUpdated++;
                         continue;
@@ -250,7 +216,6 @@ public class ItemValuationOnLoad(
                 {
                     newBackgroundColour = GetArmourColour(armourClass, validFleaItem, oldBackgroundColour);
                 }
-                descriptionPrice = price;
                 addDescription = true;
             }
             else if (itemHelper.IsOfBaseclass(mongoId, BaseClasses.MONEY))
@@ -259,15 +224,13 @@ public class ItemValuationOnLoad(
             }
             else
             {
-                newBackgroundColour = GetItemColour(pricePerSlot, validFleaItem, oldBackgroundColour);
-                descriptionPrice = pricePerSlot;
+                newBackgroundColour = GetItemColour(colourPricePerSlot, validFleaItem, oldBackgroundColour);
                 addDescription = true;
-                perSlotDescription = true;
             }
 
             if (addDescription)
             {
-                FinalizeItemAndLocales(descriptionPrice, validFleaItem, mongoId, traderPriceInfo, perSlotDescription);
+                FinalizeItemAndLocales(fleaPrice, slotCount, validFleaItem, mongoId, traderPriceInfo);
             }
             
             _itemsUpdated++;
@@ -278,7 +241,6 @@ public class ItemValuationOnLoad(
 
         var time = sw.ElapsedMilliseconds;
         sw.Stop();
-        _originalPrices = cloner.Clone(templateTable.Prices);
         Console.WriteLine($"[Item Valuation] Updated {_itemsUpdated} items in {time} ms");
         _itemsUpdated = 0;
     }
@@ -301,11 +263,7 @@ public class ItemValuationOnLoad(
 
             if (preset is not null)
             {
-                actualHandbookPrice = 0;
-                foreach (var item in preset.Items)
-                {
-                    actualHandbookPrice += handbookHelper.GetTemplatePrice(item.Template);
-                }
+                actualHandbookPrice = GetPresetHandbookPrice(preset.Items);
             }
 
             var priceTraderBuysItemsAt =
@@ -330,40 +288,96 @@ public class ItemValuationOnLoad(
         return _highestTraderPriceItems.TryGetValue(itemId, out var highestTraderPriceItemDetails) ? highestTraderPriceItemDetails : null;
     }
 
-    private void FinalizeItemAndLocales(double? price, bool availableOnFlea, MongoId itemId, TraderPriceTableDetails traderPrice, bool perSlotDescription = false)
+    /// <summary>
+    /// Estimates a template's default-preset value by summing the root and its components.
+    /// This is a colour-classification estimate, not the minimum of live flea offers.
+    /// </summary>
+    private double GetFleaPrice(
+        MongoId itemId,
+        IEnumerable<Item>? presetItems,
+        Dictionary<MongoId, double> priceTable,
+        HandbookBase handbookTable)
     {
-        
-        if (!_originalLocales.TryGetValue($"{itemId} Description", out var originalDescription) &&
-            !_originalLocales.TryGetValue($"{itemId} description", out originalDescription))
+        if (presetItems is null)
         {
-            logger.Warning($"[Item Valuation] No locale description for {itemId} - Report to the author of that item ID...skipping..");
-            return;
+            return GetAdjustedFleaPrice(itemId, priceTable, handbookTable);
         }
-        
+
+        var items = presetItems.ToList();
+        return items.Select((item, index) =>
+        {
+            // Preset items are root-first: value one assembled root, but preserve child stack
+            // quantities (for example cartridges). Missing child quantities default to one.
+            var count = index == 0 ? 1 : Math.Max(1, item.Upd?.StackObjectsCount ?? 1);
+            return GetAdjustedFleaPrice(item.Template, priceTable, handbookTable) * count;
+        }).Sum();
+    }
+
+    /// <summary>
+    /// Calculates the handbook basis of one default assembly, including child stack quantities,
+    /// before applying the trader buyback coefficient.
+    /// </summary>
+    private double GetPresetHandbookPrice(IEnumerable<Item> presetItems)
+    {
+        return presetItems.Select((item, index) =>
+        {
+            var count = index == 0 ? 1 : Math.Max(1, item.Upd?.StackObjectsCount ?? 1);
+            return handbookHelper.GetTemplatePrice(item.Template) * count;
+        }).Sum();
+    }
+
+    /// <summary>
+    /// Uses the dynamic template price with a handbook fallback and applies SPT's configured
+    /// excessive-mod-price cap to each component before assembly values are added together.
+    /// </summary>
+    private double GetAdjustedFleaPrice(
+        MongoId itemId,
+        Dictionary<MongoId, double> priceTable,
+        HandbookBase handbookTable)
+    {
+        var handbookPrice = handbookTable.Items.Find(x => x.Id == itemId)?.Price ?? 1;
+        var price = priceTable.TryGetValue(itemId, out var dynamicPrice) ? dynamicPrice : handbookPrice;
+
+        foreach (var (baseClass, limits) in ragfairConfig.Dynamic.UnreasonableModPrices)
+        {
+            if (!itemHelper.IsOfBaseclass(itemId, baseClass)) continue;
+            if (price > handbookPrice * limits.HandbookPriceOverMultiplier)
+            {
+                return handbookPrice * limits.NewPriceHandbookMultiplier;
+            }
+        }
+
+        return price;
+    }
+
+    /// <summary>
+    /// Uses SPT's assembled-preset footprint when available; otherwise uses template dimensions.
+    /// Clamping to one prevents missing or zero dimensions from causing division by zero.
+    /// </summary>
+    private int GetSlotCount(TemplateItem templateItem, ICollection<Item>? presetItems)
+    {
+        if (presetItems is not null && presetItems.Count > 0)
+        {
+            var presetRoot = presetItems.First();
+            var presetSize = itemHelper.GetItemSize(presetItems, presetRoot.Id);
+            return Math.Max(1, presetSize.Width * presetSize.Height);
+        }
+
+        return Math.Max(1, (templateItem.Properties.Width ?? 1) * (templateItem.Properties.Height ?? 1));
+    }
+
+    private void FinalizeItemAndLocales(
+        double fleaPrice,
+        int slotCount,
+        bool availableOnFlea,
+        MongoId itemId,
+        TraderPriceTableDetails? traderPrice)
+    {
+        // A locale description belongs to an item TEMPLATE, so a price written here cannot know
+        // the concrete item's FIR status, durability or installed weapon parts. The bundled client
+        // renders the valuation from the actual Item instance in ItemSpecificationPanel.
         foreach (var (locale, entry) in localeTable.Global)
         {
-            var priceType = perSlotDescription ? "Per Slot:" : "Total:";
-            
-            var fleaText = availableOnFlea
-                ? "<color=#17751b>Not Flea Banned</color>"
-                : "<color=#751717>Flea Banned</color>";
-            
-            var traderText = traderPrice is not null
-                ? $"\nTotal: {ConvertToRoubles(traderPrice.traderPrice)} @ {traderPrice.traderName}"
-                : "";
-            
-            var newDescription =
-                modConfig.UseTraderPriceColours && traderPrice.traderPrice > 0
-                    ? $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.traderName}\n {fleaText} \n\n {originalDescription}"
-                    : $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}\n {fleaText} \n\n {originalDescription}";
-
-            entry.AddTransformer(transformer =>
-            {
-                transformer[$"{itemId} Description"] = newDescription;
-
-                return transformer;
-            });
-
             if (itemHelper.IsOfBaseclass(itemId, BaseClasses.AMMO) && modConfig.DamageAndPenStatsInName)
             {
                 var ammoDetails = itemHelper.GetItem(itemId);
@@ -521,5 +535,6 @@ public class ItemValuationOnLoad(
 public class TraderPriceTableDetails
 {
     public double traderPrice;
-    public string traderName;
+    // Keep the display name usable when a modded trader does not provide a nickname.
+    public string traderName = "Unknown";
 }
