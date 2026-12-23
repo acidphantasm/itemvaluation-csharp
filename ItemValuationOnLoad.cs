@@ -106,7 +106,11 @@ public class ItemValuationOnLoad(
 
         configProvider.SettingsSaved = ApplySettings;
 
-        if (!_liveFleaPricesInstalled) return Task.CompletedTask;
+        if (!_liveFleaPricesInstalled)
+        {
+            return Task.CompletedTask;
+        }
+        
         _ = Task.Run(async () =>
         {
             while (!token.IsCancellationRequested)
@@ -145,13 +149,13 @@ public class ItemValuationOnLoad(
             catch (Exception exception)
             {
                 modConfig = previousConfig;
-                logger.Error($"[ItemValuation] Could not apply saved settings: {exception}");
+                logger.Error("[ItemValuation] Could not apply saved settings.", exception);
                 return false;
             }
         }
     }
 
-    private Dictionary<string, string>? ApplyLocaleOverrides(Dictionary<string, string>? locales)
+    private GlobalLocaleDictionary? ApplyLocaleOverrides(GlobalLocaleDictionary? locales)
     {
         if (locales is null) return null;
 
