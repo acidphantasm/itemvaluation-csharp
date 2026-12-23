@@ -19,6 +19,7 @@
 
     "DamageAndPenStatsInName": true,
     "DamageAndPenStatsInShortNameWarningTiny": false,
+    "AmmoShortNameSizePercent": 65,
     "ColourAmmo": true,
     "ColourFleaBannedAmmo": false,
     "BadAmmoMaxPen": 15,

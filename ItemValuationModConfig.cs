@@ -22,6 +22,7 @@ public class ItemValuationModConfig
 
     public bool DamageAndPenStatsInName { get; set; } = true;
     public bool DamageAndPenStatsInShortNameWarningTiny { get; set; } = false;
+    public int AmmoShortNameSizePercent { get; set; } = 65;
     public bool ColourAmmo { get; set; } = true;
     public bool ColourFleaBannedAmmo { get; set; } = false;
     public double BadAmmoMaxPen { get; set; } = 15;

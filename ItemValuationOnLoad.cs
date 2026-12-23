@@ -428,34 +428,52 @@ public class ItemValuationOnLoad(
             ? "<color=#17751b>Not Flea Banned</color>"
             : "<color=#751717>Flea Banned</color>";
         
-        var traderText = traderPrice is not null
-            ? $"\nTotal: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}"
-            : "";
+        var traderText = $"\nTotal: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}";
         
-        var newDescription =
-            modConfig.UseTraderPriceColours && traderPrice.TraderPrice > 0
-                ? $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.TraderName}\n {fleaText} \n\n {originalDescription}"
-                : $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}\n {fleaText} \n\n {originalDescription}";
+        string priceText;
+        if (!availableOnFlea)
+        {
+            priceText = traderPrice.TraderPrice > 0
+                ? $"Total: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}"
+                : "Trader sell estimate unavailable";
+        }
+        else if (modConfig.UseTraderPriceColours && traderPrice.TraderPrice > 0)
+        {
+            priceText = $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.TraderName}";
+        }
+        else
+        {
+            priceText = $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}";
+        }
+
+        var newDescription = $"{priceText}\n {fleaText} \n\n {originalDescription}";
 
         localeOverrides[$"{itemId} Description"] = newDescription;
 
-        if (!itemHelper.IsOfBaseclass(itemId, BaseClasses.AMMO) || !modConfig.DamageAndPenStatsInName) return;
+        if (!itemHelper.IsOfBaseclass(itemId, BaseClasses.AMMO) || !modConfig.DamageAndPenStatsInName)
+        {
+            return;
+        }
 
         var ammoDetails = itemHelper.GetItem(itemId);
-        if (!ammoDetails.Key || ammoDetails.Value is null) return;
+        if (!ammoDetails.Key || ammoDetails.Value is null)
+        {
+            return;
+        }
 
         var damage = ammoDetails.Value.Properties.Damage;
         var penetration = ammoDetails.Value.Properties.PenetrationPower;
         var nameKey = $"{itemId} Name";
         if (_originalLocales.TryGetValue(nameKey, out var originalName))
         {
-            localeOverrides[nameKey] = $"{originalName} <color=#808080>[{damage}/{penetration}]</color>";
+            localeOverrides[nameKey] = $"{originalName} <color=#909090>[{damage}/{penetration}]</color>";
         }
 
         var shortNameKey = $"{itemId} ShortName";
         if (modConfig.DamageAndPenStatsInShortNameWarningTiny && _originalLocales.TryGetValue(shortNameKey, out var originalShortName))
         {
-            localeOverrides[shortNameKey] = $"<sup><color=#808080>[{damage}/{penetration}]</color></sup> {originalShortName}";
+            var sizePercent = Math.Clamp(modConfig.AmmoShortNameSizePercent, 1, 100);
+            localeOverrides[shortNameKey] = $"<size={sizePercent}%><color=#909090>[{damage}/{penetration}]</color>{originalShortName}</size>";
         }
     }
 

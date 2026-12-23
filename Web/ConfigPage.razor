@@ -59,7 +59,13 @@
             <details class="settings-section">
                 <summary class="settings-summary settings-label">Ammo</summary>
                 @Toggle("Show damage and penetration in names", _draft.DamageAndPenStatsInName, value => _draft.DamageAndPenStatsInName = value)
-                @Toggle("Show damage and penetration in short names", _draft.DamageAndPenStatsInShortNameWarningTiny, value => _draft.DamageAndPenStatsInShortNameWarningTiny = value)
+                @Toggle("Show damage and penetration in short names", _draft.DamageAndPenStatsInShortNameWarningTiny, value => _draft.DamageAndPenStatsInShortNameWarningTiny = value, "Shrinks the ammo short name and stats to make room on the grid cell - set % below.")
+                <div class="settings-row">
+                    <div class="settings-label">Ammo short-name size</div>
+                    <div class="settings-control settings-control-numeric">
+                        <MudNumericField T="int" aria-label="Ammo short-name size in percent" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="%" Min="1" Max="100" @bind-Value="_draft.AmmoShortNameSizePercent" Disabled="_saving" />
+                    </div>
+                </div>
                 @Toggle("Colour ammo", _draft.ColourAmmo, value => _draft.ColourAmmo = value)
                 @Toggle("Colour flea-banned ammo", _draft.ColourFleaBannedAmmo, value => _draft.ColourFleaBannedAmmo = value)
                 @Number("Bad maximum penetration", _draft.BadAmmoMaxPen, value => _draft.BadAmmoMaxPen = value, "")
@@ -138,8 +144,14 @@
         }
     }
 
-    private RenderFragment Toggle(string label, bool value, Action<bool> changed) => @<div class="settings-row">
-        <div class="settings-label">@label</div>
+    private RenderFragment Toggle(string label, bool value, Action<bool> changed, string? description = null) => @<div class="settings-row">
+        <div>
+            <div class="settings-label">@label</div>
+            @if (description is not null)
+            {
+                <p class="settings-description">@description</p>
+            }
+        </div>
         <div class="settings-control">
             <MudSwitch T="bool" aria-label="@label" Value="@value" ValueChanged="@changed" Disabled="_saving" Color="Color.Warning" />
         </div>

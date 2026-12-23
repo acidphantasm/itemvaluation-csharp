@@ -39,6 +39,7 @@ public class ConfigProvider(ItemValuationModConfig config) : IOnDIConstruct
                 config.VeryGoodKeyMaxValue = updatedConfig.VeryGoodKeyMaxValue;
                 config.DamageAndPenStatsInName = updatedConfig.DamageAndPenStatsInName;
                 config.DamageAndPenStatsInShortNameWarningTiny = updatedConfig.DamageAndPenStatsInShortNameWarningTiny;
+                config.AmmoShortNameSizePercent = updatedConfig.AmmoShortNameSizePercent;
                 config.ColourAmmo = updatedConfig.ColourAmmo;
                 config.ColourFleaBannedAmmo = updatedConfig.ColourFleaBannedAmmo;
                 config.BadAmmoMaxPen = updatedConfig.BadAmmoMaxPen;
