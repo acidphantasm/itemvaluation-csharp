@@ -6,6 +6,8 @@ public class ItemValuationModConfig
 
     public bool ColourNormalItems { get; set; } = true;
     public bool ColourFleaBannedItems { get; set; } = true;
+    public bool ShowFleaStatusForItems { get; set; } = true;
+    public bool ShowFleaPriceForItems { get; set; } = true;
     public double BadItemPerSlotMaxValue { get; set; } = 5000;
     public double PoorItemPerSlotMaxValue { get; set; } = 10000;
     public double FairItemPerSlotMaxValue { get; set; } = 15000;
@@ -14,6 +16,8 @@ public class ItemValuationModConfig
 
     public bool ColourKeys { get; set; } = true;
     public bool ColourFleaBannedKeys { get; set; } = true;
+    public bool ShowFleaStatusForKeys { get; set; } = true;
+    public bool ShowFleaPriceForKeys { get; set; } = true;
     public double BadKeyMaxValue { get; set; } = 10000;
     public double PoorKeyMaxValue { get; set; } = 20000;
     public double FairKeyMaxValue { get; set; } = 30000;
@@ -25,6 +29,8 @@ public class ItemValuationModConfig
     public int AmmoShortNameSizePercent { get; set; } = 65;
     public bool ColourAmmo { get; set; } = true;
     public bool ColourFleaBannedAmmo { get; set; } = false;
+    public bool ShowFleaStatusForAmmo { get; set; } = true;
+    public bool ShowFleaPriceForAmmo { get; set; } = true;
     public double BadAmmoMaxPen { get; set; } = 15;
     public double PoorAmmoMaxPen { get; set; } = 26;
     public double FairAmmoMaxPen { get; set; } = 35;
@@ -33,6 +39,8 @@ public class ItemValuationModConfig
 
     public bool ColourWeapons { get; set; } = true;
     public bool ColourFleaBannedWeapons { get; set; } = false;
+    public bool ShowFleaStatusForWeapons { get; set; } = true;
+    public bool ShowFleaPriceForWeapons { get; set; } = true;
     public double BadWeaponMaxValue { get; set; } = 20000;
     public double PoorWeaponMaxValue { get; set; } = 40000;
     public double FairWeaponMaxValue { get; set; } = 60000;
@@ -41,6 +49,8 @@ public class ItemValuationModConfig
 
     public bool ColourArmours { get; set; } = true;
     public bool ColourFleaBannedArmour { get; set; } = true;
+    public bool ShowFleaStatusForArmour { get; set; } = true;
+    public bool ShowFleaPriceForArmour { get; set; } = true;
     public int BadArmourMaxPlateClass { get; set; } = 1;
     public int PoorArmourMaxPlateClass { get; set; } = 2;
     public int FairArmourMaxPlateClass { get; set; } = 3;

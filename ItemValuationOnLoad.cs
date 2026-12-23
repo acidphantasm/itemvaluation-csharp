@@ -262,9 +262,11 @@ public class ItemValuationOnLoad(
             
             var addDescription = false;
             var perSlotDescription = false;
+            var fleaDisplay = (modConfig.ShowFleaStatusForItems, modConfig.ShowFleaPriceForItems);
             if (itemHelper.IsOfBaseclass(mongoId, BaseClasses.WEAPON))
             {
                 newBackgroundColour = GetWeaponColour(price, validFleaItem, oldBackgroundColour);
+                fleaDisplay = (modConfig.ShowFleaStatusForWeapons, modConfig.ShowFleaPriceForWeapons);
                 descriptionPrice = price;
                 addDescription = true;
             }
@@ -272,12 +274,14 @@ public class ItemValuationOnLoad(
             {
                 var penetrationValue = itemTable[mongoId].Properties.PenetrationPower;
                 newBackgroundColour = GetAmmoColour(penetrationValue, validFleaItem, oldBackgroundColour);
+                fleaDisplay = (modConfig.ShowFleaStatusForAmmo, modConfig.ShowFleaPriceForAmmo);
                 descriptionPrice = price;
                 addDescription = true;
             }
             else if (itemHelper.IsOfBaseclass(mongoId, BaseClasses.KEY))
             {
                 newBackgroundColour = GetKeyColour(price, validFleaItem, oldBackgroundColour);
+                fleaDisplay = (modConfig.ShowFleaStatusForKeys, modConfig.ShowFleaPriceForKeys);
                 descriptionPrice = price;
                 addDescription = true;
             }
@@ -290,7 +294,7 @@ public class ItemValuationOnLoad(
                     if (itemSlots == null || !itemSlots.Any(slot => _validArmourSlots.Contains(slot.Name.ToLowerInvariant())))
                     {
                         newBackgroundColour = GetItemColour(pricePerSlot, validFleaItem, oldBackgroundColour);
-                        FinalizeItemAndLocales(localeOverrides, pricePerSlot, validFleaItem, mongoId, traderPriceInfo, true);
+                        FinalizeItemAndLocales(localeOverrides, pricePerSlot, validFleaItem, mongoId, traderPriceInfo, fleaDisplay, true);
                         backgroundColours[mongoId] = newBackgroundColour;
                         itemsUpdated++;
                         continue;
@@ -320,6 +324,7 @@ public class ItemValuationOnLoad(
                 {
                     newBackgroundColour = GetArmourColour(armourClass, validFleaItem, oldBackgroundColour);
                 }
+                fleaDisplay = (modConfig.ShowFleaStatusForArmour, modConfig.ShowFleaPriceForArmour);
                 descriptionPrice = price;
                 addDescription = true;
             }
@@ -337,7 +342,7 @@ public class ItemValuationOnLoad(
 
             if (addDescription)
             {
-                FinalizeItemAndLocales(localeOverrides, descriptionPrice, validFleaItem, mongoId, traderPriceInfo, perSlotDescription);
+                FinalizeItemAndLocales(localeOverrides, descriptionPrice, validFleaItem, mongoId, traderPriceInfo, fleaDisplay, perSlotDescription);
             }
             
             itemsUpdated++;
@@ -412,7 +417,7 @@ public class ItemValuationOnLoad(
         return _highestTraderPriceItems.TryGetValue(itemId, out var highestTraderPriceItemDetails) ? highestTraderPriceItemDetails : null;
     }
 
-    private void FinalizeItemAndLocales(Dictionary<string, string> localeOverrides, double? price, bool availableOnFlea, MongoId itemId, TraderPriceTableDetails traderPrice, bool perSlotDescription = false)
+    private void FinalizeItemAndLocales(Dictionary<string, string> localeOverrides, double? price, bool availableOnFlea, MongoId itemId, TraderPriceTableDetails traderPrice, (bool ShowStatus, bool ShowPrice) fleaDisplay, bool perSlotDescription = false)
     {
         
         if (!_originalLocales.TryGetValue($"{itemId} Description", out var originalDescription) &&
@@ -431,7 +436,7 @@ public class ItemValuationOnLoad(
         var traderText = $"\nTotal: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}";
         
         string priceText;
-        if (!availableOnFlea)
+        if (!availableOnFlea || !fleaDisplay.ShowPrice)
         {
             priceText = traderPrice.TraderPrice > 0
                 ? $"Total: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}"
@@ -446,7 +451,9 @@ public class ItemValuationOnLoad(
             priceText = $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}";
         }
 
-        var newDescription = $"{priceText}\n {fleaText} \n\n {originalDescription}";
+        var newDescription = fleaDisplay.ShowStatus
+            ? $"{priceText}\n {fleaText} \n\n {originalDescription}"
+            : $"{priceText}\n\n {originalDescription}";
 
         localeOverrides[$"{itemId} Description"] = newDescription;
 

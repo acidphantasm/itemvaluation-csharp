@@ -25,6 +25,8 @@ public class ConfigProvider(ItemValuationModConfig config) : IOnDIConstruct
                 config.UseTraderPriceColours = updatedConfig.UseTraderPriceColours;
                 config.ColourNormalItems = updatedConfig.ColourNormalItems;
                 config.ColourFleaBannedItems = updatedConfig.ColourFleaBannedItems;
+                config.ShowFleaStatusForItems = updatedConfig.ShowFleaStatusForItems;
+                config.ShowFleaPriceForItems = updatedConfig.ShowFleaPriceForItems;
                 config.BadItemPerSlotMaxValue = updatedConfig.BadItemPerSlotMaxValue;
                 config.PoorItemPerSlotMaxValue = updatedConfig.PoorItemPerSlotMaxValue;
                 config.FairItemPerSlotMaxValue = updatedConfig.FairItemPerSlotMaxValue;
@@ -32,6 +34,8 @@ public class ConfigProvider(ItemValuationModConfig config) : IOnDIConstruct
                 config.VeryGoodItemPerSlotMaxValue = updatedConfig.VeryGoodItemPerSlotMaxValue;
                 config.ColourKeys = updatedConfig.ColourKeys;
                 config.ColourFleaBannedKeys = updatedConfig.ColourFleaBannedKeys;
+                config.ShowFleaStatusForKeys = updatedConfig.ShowFleaStatusForKeys;
+                config.ShowFleaPriceForKeys = updatedConfig.ShowFleaPriceForKeys;
                 config.BadKeyMaxValue = updatedConfig.BadKeyMaxValue;
                 config.PoorKeyMaxValue = updatedConfig.PoorKeyMaxValue;
                 config.FairKeyMaxValue = updatedConfig.FairKeyMaxValue;
@@ -42,6 +46,8 @@ public class ConfigProvider(ItemValuationModConfig config) : IOnDIConstruct
                 config.AmmoShortNameSizePercent = updatedConfig.AmmoShortNameSizePercent;
                 config.ColourAmmo = updatedConfig.ColourAmmo;
                 config.ColourFleaBannedAmmo = updatedConfig.ColourFleaBannedAmmo;
+                config.ShowFleaStatusForAmmo = updatedConfig.ShowFleaStatusForAmmo;
+                config.ShowFleaPriceForAmmo = updatedConfig.ShowFleaPriceForAmmo;
                 config.BadAmmoMaxPen = updatedConfig.BadAmmoMaxPen;
                 config.PoorAmmoMaxPen = updatedConfig.PoorAmmoMaxPen;
                 config.FairAmmoMaxPen = updatedConfig.FairAmmoMaxPen;
@@ -49,6 +55,8 @@ public class ConfigProvider(ItemValuationModConfig config) : IOnDIConstruct
                 config.VeryGoodAmmoMaxPen = updatedConfig.VeryGoodAmmoMaxPen;
                 config.ColourWeapons = updatedConfig.ColourWeapons;
                 config.ColourFleaBannedWeapons = updatedConfig.ColourFleaBannedWeapons;
+                config.ShowFleaStatusForWeapons = updatedConfig.ShowFleaStatusForWeapons;
+                config.ShowFleaPriceForWeapons = updatedConfig.ShowFleaPriceForWeapons;
                 config.BadWeaponMaxValue = updatedConfig.BadWeaponMaxValue;
                 config.PoorWeaponMaxValue = updatedConfig.PoorWeaponMaxValue;
                 config.FairWeaponMaxValue = updatedConfig.FairWeaponMaxValue;
@@ -56,6 +64,8 @@ public class ConfigProvider(ItemValuationModConfig config) : IOnDIConstruct
                 config.VeryGoodWeaponMaxValue = updatedConfig.VeryGoodWeaponMaxValue;
                 config.ColourArmours = updatedConfig.ColourArmours;
                 config.ColourFleaBannedArmour = updatedConfig.ColourFleaBannedArmour;
+                config.ShowFleaStatusForArmour = updatedConfig.ShowFleaStatusForArmour;
+                config.ShowFleaPriceForArmour = updatedConfig.ShowFleaPriceForArmour;
                 config.BadArmourMaxPlateClass = updatedConfig.BadArmourMaxPlateClass;
                 config.PoorArmourMaxPlateClass = updatedConfig.PoorArmourMaxPlateClass;
                 config.FairArmourMaxPlateClass = updatedConfig.FairArmourMaxPlateClass;

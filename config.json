@@ -3,6 +3,8 @@
 
     "ColourNormalItems": true,
     "ColourFleaBannedItems": true,
+    "ShowFleaStatusForItems": true,
+    "ShowFleaPriceForItems": true,
     "BadItemPerSlotMaxValue": 5000,
     "PoorItemPerSlotMaxValue": 10000,
     "FairItemPerSlotMaxValue": 15000,
@@ -11,6 +13,8 @@
 
     "ColourKeys": true,
     "ColourFleaBannedKeys": true,
+    "ShowFleaStatusForKeys": true,
+    "ShowFleaPriceForKeys": true,
     "BadKeyMaxValue": 10000,
     "PoorKeyMaxValue": 20000,
     "FairKeyMaxValue": 30000,
@@ -22,6 +26,8 @@
     "AmmoShortNameSizePercent": 65,
     "ColourAmmo": true,
     "ColourFleaBannedAmmo": false,
+    "ShowFleaStatusForAmmo": true,
+    "ShowFleaPriceForAmmo": true,
     "BadAmmoMaxPen": 15,
     "PoorAmmoMaxPen": 26,
     "FairAmmoMaxPen": 35,
@@ -30,6 +36,8 @@
     
     "ColourWeapons": true,
     "ColourFleaBannedWeapons": false,
+    "ShowFleaStatusForWeapons": true,
+    "ShowFleaPriceForWeapons": true,
     "BadWeaponMaxValue": 20000,
     "PoorWeaponMaxValue": 40000,
     "FairWeaponMaxValue": 60000,
@@ -38,6 +46,8 @@
 
     "ColourArmours": true,
     "ColourFleaBannedArmour": true,
+    "ShowFleaStatusForArmour": true,
+    "ShowFleaPriceForArmour": true,
     "BadArmourMaxPlateClass": 1,
     "PoorArmourMaxPlateClass": 2,
     "FairArmourMaxPlateClass": 3,

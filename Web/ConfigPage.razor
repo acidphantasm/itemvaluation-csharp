@@ -34,6 +34,8 @@
                 <summary class="settings-summary settings-label">General items</summary>
                 @Toggle("Colour general items", _draft.ColourNormalItems, value => _draft.ColourNormalItems = value)
                 @Toggle("Colour flea-banned items", _draft.ColourFleaBannedItems, value => _draft.ColourFleaBannedItems = value)
+                @Toggle("Show flea ban description", _draft.ShowFleaStatusForItems, value => _draft.ShowFleaStatusForItems = value)
+                @Toggle("Show flea price description", _draft.ShowFleaPriceForItems, value => _draft.ShowFleaPriceForItems = value)
                 @Number("Bad maximum value per slot", _draft.BadItemPerSlotMaxValue, value => _draft.BadItemPerSlotMaxValue = value, "₽")
                 @Number("Poor maximum value per slot", _draft.PoorItemPerSlotMaxValue, value => _draft.PoorItemPerSlotMaxValue = value, "₽")
                 @Number("Fair maximum value per slot", _draft.FairItemPerSlotMaxValue, value => _draft.FairItemPerSlotMaxValue = value, "₽")
@@ -47,6 +49,8 @@
                 <summary class="settings-summary settings-label">Keys</summary>
                 @Toggle("Colour keys", _draft.ColourKeys, value => _draft.ColourKeys = value)
                 @Toggle("Colour flea-banned keys", _draft.ColourFleaBannedKeys, value => _draft.ColourFleaBannedKeys = value)
+                @Toggle("Show flea ban description", _draft.ShowFleaStatusForKeys, value => _draft.ShowFleaStatusForKeys = value)
+                @Toggle("Show flea price description", _draft.ShowFleaPriceForKeys, value => _draft.ShowFleaPriceForKeys = value)
                 @Number("Bad maximum value", _draft.BadKeyMaxValue, value => _draft.BadKeyMaxValue = value, "₽")
                 @Number("Poor maximum value", _draft.PoorKeyMaxValue, value => _draft.PoorKeyMaxValue = value, "₽")
                 @Number("Fair maximum value", _draft.FairKeyMaxValue, value => _draft.FairKeyMaxValue = value, "₽")
@@ -68,6 +72,8 @@
                 </div>
                 @Toggle("Colour ammo", _draft.ColourAmmo, value => _draft.ColourAmmo = value)
                 @Toggle("Colour flea-banned ammo", _draft.ColourFleaBannedAmmo, value => _draft.ColourFleaBannedAmmo = value)
+                @Toggle("Show flea ban description", _draft.ShowFleaStatusForAmmo, value => _draft.ShowFleaStatusForAmmo = value)
+                @Toggle("Show flea price description", _draft.ShowFleaPriceForAmmo, value => _draft.ShowFleaPriceForAmmo = value)
                 @Number("Bad maximum penetration", _draft.BadAmmoMaxPen, value => _draft.BadAmmoMaxPen = value, "")
                 @Number("Poor maximum penetration", _draft.PoorAmmoMaxPen, value => _draft.PoorAmmoMaxPen = value, "")
                 @Number("Fair maximum penetration", _draft.FairAmmoMaxPen, value => _draft.FairAmmoMaxPen = value, "")
@@ -81,6 +87,8 @@
                 <summary class="settings-summary settings-label">Weapons</summary>
                 @Toggle("Colour weapons", _draft.ColourWeapons, value => _draft.ColourWeapons = value)
                 @Toggle("Colour flea-banned weapons", _draft.ColourFleaBannedWeapons, value => _draft.ColourFleaBannedWeapons = value)
+                @Toggle("Show flea ban description", _draft.ShowFleaStatusForWeapons, value => _draft.ShowFleaStatusForWeapons = value)
+                @Toggle("Show flea price description", _draft.ShowFleaPriceForWeapons, value => _draft.ShowFleaPriceForWeapons = value)
                 @Number("Bad maximum value", _draft.BadWeaponMaxValue, value => _draft.BadWeaponMaxValue = value, "₽")
                 @Number("Poor maximum value", _draft.PoorWeaponMaxValue, value => _draft.PoorWeaponMaxValue = value, "₽")
                 @Number("Fair maximum value", _draft.FairWeaponMaxValue, value => _draft.FairWeaponMaxValue = value, "₽")
@@ -94,6 +102,8 @@
                 <summary class="settings-summary settings-label">Armour</summary>
                 @Toggle("Colour armour", _draft.ColourArmours, value => _draft.ColourArmours = value)
                 @Toggle("Colour flea-banned armour", _draft.ColourFleaBannedArmour, value => _draft.ColourFleaBannedArmour = value)
+                @Toggle("Show flea ban description", _draft.ShowFleaStatusForArmour, value => _draft.ShowFleaStatusForArmour = value)
+                @Toggle("Show flea price description", _draft.ShowFleaPriceForArmour, value => _draft.ShowFleaPriceForArmour = value)
                 @Number("Bad maximum plate class", _draft.BadArmourMaxPlateClass, value => _draft.BadArmourMaxPlateClass = value, "")
                 @Number("Poor maximum plate class", _draft.PoorArmourMaxPlateClass, value => _draft.PoorArmourMaxPlateClass = value, "")
                 @Number("Fair maximum plate class", _draft.FairArmourMaxPlateClass, value => _draft.FairArmourMaxPlateClass = value, "")
