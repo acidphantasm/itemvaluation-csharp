@@ -243,6 +243,8 @@ public class ItemValuationOnLoad(
             {
                 continue;
             }
+            if (modConfig.UseTraderPriceColours)
+                price = traderPriceInfo.TraderPrice;            
 
             var height = itemTable[mongoId].Properties.Height;
             var width = itemTable[mongoId].Properties.Width;
