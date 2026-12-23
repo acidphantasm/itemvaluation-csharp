@@ -9,7 +9,6 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Helpers.Ragfair;
-using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
@@ -42,12 +41,12 @@ public class ItemValuationOnLoad(
     ItemValuationModConfig modConfig)
     : IOnLoad
 {
-    private Dictionary<MongoId, double>? _originalPrices;
-    private Dictionary<string, string>? _originalLocales;
+    private Dictionary<MongoId, double> _originalPrices = null!;
+    private Dictionary<string, string> _originalLocales = null!;
     private bool _colourConverterInstalled;
     private bool _liveFleaPricesInstalled;
 
-    private int _itemsUpdated = 0;
+    private int _itemsUpdated;
 
     private readonly Dictionary<MongoId, TraderPriceTableDetails> _highestTraderPriceItems = new();
     
@@ -112,8 +111,8 @@ public class ItemValuationOnLoad(
     
     private void StoreOriginalTables()
     {
-        _originalPrices = cloner.Clone(templateTable.Prices);
-        _originalLocales = cloner.Clone(localeService.GetLocaleDb());
+        _originalPrices = cloner.Clone(templateTable.Prices)!;
+        _originalLocales = cloner.Clone(localeService.GetLocaleDb())!;
     }
 
     private void MakeAdjustmentsForColourConverterMissing()
@@ -135,12 +134,18 @@ public class ItemValuationOnLoad(
         var handbookTable = templateTable.Handbook;
         
         var baseClasses = typeof(BaseClasses).GetFields(BindingFlags.Static | BindingFlags.Public)
-            .Select(x => x.GetValue(null)).Cast<MongoId>();
+            .Select(x => x.GetValue(null)).Cast<MongoId>().ToList();
 
         foreach (var (mongoId, templateItem) in itemTable)
         {
-            if (itemHelper.IsOfBaseclasses(mongoId, _bannedBaseClasses)) continue;
-            if (templateItem.Parent.IsEmpty || baseClasses.Contains(mongoId)) continue;
+            if (itemHelper.IsOfBaseclasses(mongoId, _bannedBaseClasses))
+            {
+                continue;
+            }
+            if (templateItem.Parent.IsEmpty || baseClasses.Contains(mongoId))
+            {
+                continue;
+            }
             if (!firstRun)
             {
                 if (!_originalPrices.TryGetValue(mongoId, out var originalPrice) || !priceTable.TryGetValue(mongoId, out var newPrice))
@@ -150,7 +155,7 @@ public class ItemValuationOnLoad(
                     continue;
             }
             
-            double price = 0;
+            double price;
             var handBookPrice = handbookTable.Items.Find(x => x.Id == mongoId)?.Price ?? 1;
             
             if (priceTable.TryGetValue(mongoId, out var pricesPrice))
@@ -162,7 +167,7 @@ public class ItemValuationOnLoad(
                 price = handbookTable.Items.Find(x => x.Id == mongoId)?.Price ?? 1;
             }
             
-            foreach (var (key, value) in ragfairConfig.Dynamic.UnreasonableModPrices)
+            foreach (var (key, _) in ragfairConfig.Dynamic.UnreasonableModPrices)
             {
                 if (!itemHelper.IsOfBaseclass(mongoId, key)) continue;
                 if (price > handBookPrice *
@@ -182,14 +187,18 @@ public class ItemValuationOnLoad(
             var height = itemTable[mongoId].Properties.Height;
             var width = itemTable[mongoId].Properties.Width;
 
-            if (height is null || width is null) continue;
+            if (height <= 0 || width <= 0)
+            {
+                continue;
+            }
             
-            var pricePerSlot = (double)Math.Round(price / (height.Value * width.Value));
+            var pricePerSlot = Math.Round(price / (height * width));
             var validFleaItem = ragfairServerHelper.IsItemValidRagfairItem(itemHelper.GetItem(mongoId));
 
-            var newBackgroundColour = String.Empty;
+            string newBackgroundColour;
             var oldBackgroundColour = itemTable[mongoId].Properties.BackgroundColor;
             double descriptionPrice = 0;
+            
             var addDescription = false;
             var perSlotDescription = false;
             if (itemHelper.IsOfBaseclass(mongoId, BaseClasses.WEAPON))
@@ -278,7 +287,7 @@ public class ItemValuationOnLoad(
 
         var time = sw.ElapsedMilliseconds;
         sw.Stop();
-        _originalPrices = cloner.Clone(templateTable.Prices);
+        _originalPrices = cloner.Clone(templateTable.Prices)!;
         Console.WriteLine($"[Item Valuation] Updated {_itemsUpdated} items in {time} ms");
         _itemsUpdated = 0;
     }
@@ -309,18 +318,18 @@ public class ItemValuationOnLoad(
             }
 
             var priceTraderBuysItemsAt =
-                Math.Round(randomUtil.GetPercentOfValue(traderBuyBackPricePercent ?? 0, actualHandbookPrice));
+                Math.Round(randomUtil.GetPercentOfValue(traderBuyBackPricePercent, actualHandbookPrice));
 
             var details = new TraderPriceTableDetails
             {
-                traderName = traderDetails.Base.Nickname ?? "Unknown",
-                traderPrice = priceTraderBuysItemsAt
+                TraderName = traderDetails.Base.Nickname ?? "Unknown",
+                TraderPrice = priceTraderBuysItemsAt
             };
 
-            if (_highestTraderPriceItems.TryGetValue(itemId, out var value) && priceTraderBuysItemsAt > _highestTraderPriceItems[itemId].traderPrice)
+            if (_highestTraderPriceItems.TryGetValue(itemId, out var value) && priceTraderBuysItemsAt > _highestTraderPriceItems[itemId].TraderPrice)
             {
-                value.traderName = traderDetails.Base.Nickname ?? "Unknown";
-                value.traderPrice = priceTraderBuysItemsAt;
+                value.TraderName = traderDetails.Base.Nickname ?? "Unknown";
+                value.TraderPrice = priceTraderBuysItemsAt;
             }
             else
             {
@@ -349,12 +358,12 @@ public class ItemValuationOnLoad(
                 : "<color=#751717>Flea Banned</color>";
             
             var traderText = traderPrice is not null
-                ? $"\nTotal: {ConvertToRoubles(traderPrice.traderPrice)} @ {traderPrice.traderName}"
+                ? $"\nTotal: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}"
                 : "";
             
             var newDescription =
-                modConfig.UseTraderPriceColours && traderPrice.traderPrice > 0
-                    ? $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.traderName}\n {fleaText} \n\n {originalDescription}"
+                modConfig.UseTraderPriceColours && traderPrice.TraderPrice > 0
+                    ? $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.TraderName}\n {fleaText} \n\n {originalDescription}"
                     : $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}\n {fleaText} \n\n {originalDescription}";
 
             entry.AddTransformer(transformer =>
@@ -520,6 +529,6 @@ public class ItemValuationOnLoad(
 }
 public class TraderPriceTableDetails
 {
-    public double traderPrice;
-    public string traderName;
+    public double TraderPrice;
+    public string TraderName = string.Empty;
 }
