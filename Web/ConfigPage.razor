@@ -1,5 +1,5 @@
 @page "/itemvaluation"
-@namespace ItemValuation
+@namespace ItemValuation.Web
 @layout SPTarkov.Server.Web.Layout.BaseMudBlazorLayout
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -21,20 +21,17 @@
         <h1 id="settings-title" class="settings-title">Item Valuation</h1>
     </header>
 
-    <MudPaper Class="settings-card" Elevation="0">
-
-        <MudForm @ref="_form">
-            <section class="settings-section" aria-label="Pricing">
-                <div class="settings-row">
-                    <h2 class="settings-label">Pricing</h2>
-                </div>
+    <MudForm Class="settings-form" @ref="_form">
+        <MudPaper Class="settings-card" Elevation="0">
+            <details class="settings-section">
+                <summary class="settings-summary settings-label">Pricing</summary>
                 @Toggle("Use trader prices for colours", _draft.UseTraderPriceColours, value => _draft.UseTraderPriceColours = value)
-            </section>
+            </details>
+        </MudPaper>
 
-            <section class="settings-section" aria-label="General items">
-                <div class="settings-row">
-                    <h2 class="settings-label">General items</h2>
-                </div>
+        <MudPaper Class="settings-card" Elevation="0">
+            <details class="settings-section">
+                <summary class="settings-summary settings-label">General items</summary>
                 @Toggle("Colour general items", _draft.ColourNormalItems, value => _draft.ColourNormalItems = value)
                 @Toggle("Colour flea-banned items", _draft.ColourFleaBannedItems, value => _draft.ColourFleaBannedItems = value)
                 @Number("Bad maximum value per slot", _draft.BadItemPerSlotMaxValue, value => _draft.BadItemPerSlotMaxValue = value, "₽")
@@ -42,12 +39,12 @@
                 @Number("Fair maximum value per slot", _draft.FairItemPerSlotMaxValue, value => _draft.FairItemPerSlotMaxValue = value, "₽")
                 @Number("Good maximum value per slot", _draft.GoodItemPerSlotMaxValue, value => _draft.GoodItemPerSlotMaxValue = value, "₽")
                 @Number("Very good maximum value per slot", _draft.VeryGoodItemPerSlotMaxValue, value => _draft.VeryGoodItemPerSlotMaxValue = value, "₽")
-            </section>
+            </details>
+        </MudPaper>
 
-            <section class="settings-section" aria-label="Keys">
-                <div class="settings-row">
-                    <h2 class="settings-label">Keys</h2>
-                </div>
+        <MudPaper Class="settings-card" Elevation="0">
+            <details class="settings-section">
+                <summary class="settings-summary settings-label">Keys</summary>
                 @Toggle("Colour keys", _draft.ColourKeys, value => _draft.ColourKeys = value)
                 @Toggle("Colour flea-banned keys", _draft.ColourFleaBannedKeys, value => _draft.ColourFleaBannedKeys = value)
                 @Number("Bad maximum value", _draft.BadKeyMaxValue, value => _draft.BadKeyMaxValue = value, "₽")
@@ -55,12 +52,12 @@
                 @Number("Fair maximum value", _draft.FairKeyMaxValue, value => _draft.FairKeyMaxValue = value, "₽")
                 @Number("Good maximum value", _draft.GoodKeyMaxValue, value => _draft.GoodKeyMaxValue = value, "₽")
                 @Number("Very good maximum value", _draft.VeryGoodKeyMaxValue, value => _draft.VeryGoodKeyMaxValue = value, "₽")
-            </section>
+            </details>
+        </MudPaper>
 
-            <section class="settings-section" aria-label="Ammo">
-                <div class="settings-row">
-                    <h2 class="settings-label">Ammo</h2>
-                </div>
+        <MudPaper Class="settings-card" Elevation="0">
+            <details class="settings-section">
+                <summary class="settings-summary settings-label">Ammo</summary>
                 @Toggle("Show damage and penetration in names", _draft.DamageAndPenStatsInName, value => _draft.DamageAndPenStatsInName = value)
                 @Toggle("Show damage and penetration in short names", _draft.DamageAndPenStatsInShortNameWarningTiny, value => _draft.DamageAndPenStatsInShortNameWarningTiny = value)
                 @Toggle("Colour ammo", _draft.ColourAmmo, value => _draft.ColourAmmo = value)
@@ -70,12 +67,12 @@
                 @Number("Fair maximum penetration", _draft.FairAmmoMaxPen, value => _draft.FairAmmoMaxPen = value, "")
                 @Number("Good maximum penetration", _draft.GoodAmmoMaxPen, value => _draft.GoodAmmoMaxPen = value, "")
                 @Number("Very good maximum penetration", _draft.VeryGoodAmmoMaxPen, value => _draft.VeryGoodAmmoMaxPen = value, "")
-            </section>
+            </details>
+        </MudPaper>
 
-            <section class="settings-section" aria-label="Weapons">
-                <div class="settings-row">
-                    <h2 class="settings-label">Weapons</h2>
-                </div>
+        <MudPaper Class="settings-card" Elevation="0">
+            <details class="settings-section">
+                <summary class="settings-summary settings-label">Weapons</summary>
                 @Toggle("Colour weapons", _draft.ColourWeapons, value => _draft.ColourWeapons = value)
                 @Toggle("Colour flea-banned weapons", _draft.ColourFleaBannedWeapons, value => _draft.ColourFleaBannedWeapons = value)
                 @Number("Bad maximum value", _draft.BadWeaponMaxValue, value => _draft.BadWeaponMaxValue = value, "₽")
@@ -83,12 +80,12 @@
                 @Number("Fair maximum value", _draft.FairWeaponMaxValue, value => _draft.FairWeaponMaxValue = value, "₽")
                 @Number("Good maximum value", _draft.GoodWeaponMaxValue, value => _draft.GoodWeaponMaxValue = value, "₽")
                 @Number("Very good maximum value", _draft.VeryGoodWeaponMaxValue, value => _draft.VeryGoodWeaponMaxValue = value, "₽")
-            </section>
+            </details>
+        </MudPaper>
 
-            <section class="settings-section" aria-label="Armour">
-                <div class="settings-row">
-                    <h2 class="settings-label">Armour</h2>
-                </div>
+        <MudPaper Class="settings-card" Elevation="0">
+            <details class="settings-section">
+                <summary class="settings-summary settings-label">Armour</summary>
                 @Toggle("Colour armour", _draft.ColourArmours, value => _draft.ColourArmours = value)
                 @Toggle("Colour flea-banned armour", _draft.ColourFleaBannedArmour, value => _draft.ColourFleaBannedArmour = value)
                 @Number("Bad maximum plate class", _draft.BadArmourMaxPlateClass, value => _draft.BadArmourMaxPlateClass = value, "")
@@ -96,12 +93,12 @@
                 @Number("Fair maximum plate class", _draft.FairArmourMaxPlateClass, value => _draft.FairArmourMaxPlateClass = value, "")
                 @Number("Good maximum plate class", _draft.GoodArmourMaxPlateClass, value => _draft.GoodArmourMaxPlateClass = value, "")
                 @Number("Very good maximum plate class", _draft.VeryGoodArmourMaxPlateClass, value => _draft.VeryGoodArmourMaxPlateClass = value, "")
-            </section>
+            </details>
+        </MudPaper>
 
-            <section class="settings-section" aria-label="Palette">
-                <div class="settings-row">
-                    <h2 class="settings-label">Palette</h2>
-                </div>
+        <MudPaper Class="settings-card" Elevation="0">
+            <details class="settings-section">
+                <summary class="settings-summary settings-label">Palette</summary>
                 @Colour("Bad colour", _draft.BadColour, value => _draft.BadColour = value)
                 @Colour("Poor colour", _draft.PoorColour, value => _draft.PoorColour = value)
                 @Colour("Fair colour", _draft.FairColour, value => _draft.FairColour = value)
@@ -109,14 +106,16 @@
                 @Colour("Very good colour", _draft.VeryGoodColour, value => _draft.VeryGoodColour = value)
                 @Colour("Exceptional colour", _draft.ExceptionalColour, value => _draft.ExceptionalColour = value)
                 @Colour("Flea banned colour", _draft.FleaBannedColour, value => _draft.FleaBannedColour = value)
-            </section>
-        </MudForm>
+            </details>
+        </MudPaper>
 
-        <footer class="settings-actions">
-            <p class="settings-note">Settings apply when saved. If the game still shows old values, enter a raid or restart the game. Custom colours require ColorConverterAPI.</p>
-            <MudButton Class="sic-btn sic-btn-primary settings-save" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="_saving">@(_saving ? "Saving…" : "Save settings")</MudButton>
-        </footer>
-    </MudPaper>
+        <MudPaper Class="settings-card" Elevation="0">
+            <footer class="settings-actions">
+                <p class="settings-note">Settings apply when saved. If the game still shows old values, enter a raid or restart the game. Custom colours require ColorConverterAPI.</p>
+                <MudButton Class="sic-btn sic-btn-primary settings-save" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="_saving">@(_saving ? "Saving…" : "Save settings")</MudButton>
+            </footer>
+        </MudPaper>
+    </MudForm>
 </section>
 
 @code {
@@ -169,7 +168,11 @@
         try
         {
             await _form.ValidateAsync();
-            if (!_form.IsValid) return;
+            if (!_form.IsValid)
+            {
+                Snackbar.Add("Check the settings for invalid values before saving.", Severity.Warning);
+                return;
+            }
 
             var applied = await Provider.SaveAsync(_draft.Copy());
             if (applied)

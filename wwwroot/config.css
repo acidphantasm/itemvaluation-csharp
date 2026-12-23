@@ -8,8 +8,18 @@
 }
 
 .mod-settings .settings-header,
+.mod-settings .settings-form,
 .mod-settings .settings-card {
     width: min(100%, 46rem);
+}
+
+.mod-settings .settings-form {
+    display: grid;
+    gap: 1rem;
+}
+
+.mod-settings .settings-form .settings-card {
+    width: 100%;
 }
 
 .mod-settings .settings-card {
@@ -29,6 +39,21 @@
 
 .mod-settings .settings-section {
     padding-inline: var(--settings-padding);
+}
+
+.mod-settings .settings-summary {
+    margin-inline: calc(0px - var(--settings-padding));
+    padding: 1.125rem var(--settings-padding);
+    cursor: pointer;
+}
+
+.mod-settings .settings-summary:focus-visible {
+    outline: 2px solid var(--settings-accent);
+    outline-offset: -3px;
+}
+
+.mod-settings .settings-summary + .settings-row {
+    border-top: 1px solid var(--settings-border);
 }
 
 .mod-settings .settings-row {
@@ -81,6 +106,10 @@
     padding: 1rem var(--settings-padding);
     border-top: 1px solid var(--settings-border);
     background: #0e0e11;
+}
+
+.mod-settings .settings-form .settings-actions {
+    border-top: 0;
 }
 
 .mod-settings .settings-actions .settings-save {
