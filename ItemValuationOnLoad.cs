@@ -38,9 +38,16 @@ public class ItemValuationOnLoad(
     FileUtil fileUtil,
     IReadOnlyList<SptMod> installedMods,
     ICloner cloner,
-    ItemValuationModConfig modConfig)
+    ItemValuationModConfig config,
+    ConfigProvider configProvider)
     : IOnLoad
 {
+    private readonly Lock _refreshLock = new();
+    private ItemValuationModConfig modConfig = config.Copy();
+
+    private readonly Dictionary<MongoId, string?> _originalBackgroundColours = new();
+    private Dictionary<string, string> _localeOverrides = new();
+
     private Dictionary<MongoId, double> _originalPrices = null!;
     private Dictionary<string, string> _originalLocales = null!;
     private bool _colourConverterInstalled;
@@ -84,10 +91,20 @@ public class ItemValuationOnLoad(
     {
         _colourConverterInstalled = IsColourConverterInstalled();
         _liveFleaPricesInstalled = IsLiveFleaPricesInstalled();
-        if (!_colourConverterInstalled) MakeAdjustmentsForColourConverterMissing();
+        if (!_colourConverterInstalled)
+        {
+            MakeAdjustmentsForColourConverterMissing();
+            logger.Warning("[ItemValuation] ColorConverterAPI is not found. If you want custom colours, install ColorConverterAPI.");
+        }
         
         StoreOriginalTables();
         SetColours(true);
+        foreach (var entry in localeTable.Global.Values)
+        {
+            entry.AddTransformer(ApplyLocaleOverrides);
+        }
+
+        configProvider.SettingsSaved = ApplySettings;
 
         if (!_liveFleaPricesInstalled) return Task.CompletedTask;
         _ = Task.Run(async () =>
@@ -97,7 +114,10 @@ public class ItemValuationOnLoad(
                 try
                 {
                     await Task.Delay(TimeSpan.FromMinutes(60), token);
-                    SetColours();
+                    lock (_refreshLock)
+                    {
+                        SetColours();
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -109,6 +129,40 @@ public class ItemValuationOnLoad(
         return Task.CompletedTask;
     }
     
+    private bool ApplySettings(ItemValuationModConfig updatedConfig)
+    {
+        lock (_refreshLock)
+        {
+            var previousConfig = modConfig;
+            modConfig = updatedConfig.Copy();
+            if (!_colourConverterInstalled) MakeAdjustmentsForColourConverterMissing();
+
+            try
+            {
+                SetColours(true);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                modConfig = previousConfig;
+                logger.Error($"[ItemValuation] Could not apply saved settings: {exception}");
+                return false;
+            }
+        }
+    }
+
+    private Dictionary<string, string>? ApplyLocaleOverrides(Dictionary<string, string>? locales)
+    {
+        if (locales is null) return null;
+
+        foreach (var (key, value) in Volatile.Read(ref _localeOverrides))
+        {
+            locales[key] = value;
+        }
+
+        return locales;
+    }
+
     private void StoreOriginalTables()
     {
         _originalPrices = cloner.Clone(templateTable.Prices)!;
@@ -124,14 +178,16 @@ public class ItemValuationOnLoad(
         modConfig.VeryGoodColour = "violet";
         modConfig.ExceptionalColour = "yellow";
         modConfig.FleaBannedColour = "tracerRed";
-        logger.Warning("[ItemValuation] ColorConverterAPI is not found. If you want custom colours, install ColorConverterAPI.");
     }
-    private void SetColours(bool firstRun = false)
+    private void SetColours(bool refreshAll = false)
     {
         var sw = Stopwatch.StartNew();
         var itemTable = templateTable.Items;
         var priceTable = templateTable.Prices;
         var handbookTable = templateTable.Handbook;
+        var localeOverrides = refreshAll ? new Dictionary<string, string>() : new Dictionary<string, string>(_localeOverrides);
+        var backgroundColours = refreshAll ? new Dictionary<MongoId, string?>(_originalBackgroundColours) : new Dictionary<MongoId, string?>();
+        var itemsUpdated = 0;
         
         var baseClasses = typeof(BaseClasses).GetFields(BindingFlags.Static | BindingFlags.Public)
             .Select(x => x.GetValue(null)).Cast<MongoId>().ToList();
@@ -146,7 +202,7 @@ public class ItemValuationOnLoad(
             {
                 continue;
             }
-            if (!firstRun)
+            if (!refreshAll)
             {
                 if (!_originalPrices.TryGetValue(mongoId, out var originalPrice) || !priceTable.TryGetValue(mongoId, out var newPrice))
                     continue;
@@ -196,7 +252,8 @@ public class ItemValuationOnLoad(
             var validFleaItem = ragfairServerHelper.IsItemValidRagfairItem(itemHelper.GetItem(mongoId));
 
             string newBackgroundColour;
-            var oldBackgroundColour = itemTable[mongoId].Properties.BackgroundColor;
+            _originalBackgroundColours.TryAdd(mongoId, templateItem.Properties.BackgroundColor);
+            var oldBackgroundColour = _originalBackgroundColours[mongoId];
             double descriptionPrice = 0;
             
             var addDescription = false;
@@ -229,9 +286,9 @@ public class ItemValuationOnLoad(
                     if (itemSlots == null || !itemSlots.Any(slot => _validArmourSlots.Contains(slot.Name.ToLowerInvariant())))
                     {
                         newBackgroundColour = GetItemColour(pricePerSlot, validFleaItem, oldBackgroundColour);
-                        FinalizeItemAndLocales(pricePerSlot, validFleaItem, mongoId, traderPriceInfo, true);
-                        itemTable[mongoId].Properties.BackgroundColor = newBackgroundColour;
-                        _itemsUpdated++;
+                        FinalizeItemAndLocales(localeOverrides, pricePerSlot, validFleaItem, mongoId, traderPriceInfo, true);
+                        backgroundColours[mongoId] = newBackgroundColour;
+                        itemsUpdated++;
                         continue;
                     }
 
@@ -276,20 +333,32 @@ public class ItemValuationOnLoad(
 
             if (addDescription)
             {
-                FinalizeItemAndLocales(descriptionPrice, validFleaItem, mongoId, traderPriceInfo, perSlotDescription);
+                FinalizeItemAndLocales(localeOverrides, descriptionPrice, validFleaItem, mongoId, traderPriceInfo, perSlotDescription);
             }
             
-            _itemsUpdated++;
+            itemsUpdated++;
             
-            if (string.IsNullOrEmpty(newBackgroundColour)) continue;
-            itemTable[mongoId].Properties.BackgroundColor = newBackgroundColour;
+            backgroundColours[mongoId] = newBackgroundColour;
         }
 
-        var time = sw.ElapsedMilliseconds;
+        var prices = cloner.Clone(templateTable.Prices)!;
+        foreach (var (itemId, colour) in backgroundColours)
+        {
+            if (itemTable.TryGetValue(itemId, out var item))
+            {
+                item.Properties.BackgroundColor = colour;
+            }
+        }
+
+        Volatile.Write(ref _localeOverrides, localeOverrides);
+        foreach (var entry in localeTable.Global.Values)
+        {
+            entry.Clear();
+        }
+
+        _originalPrices = prices;
         sw.Stop();
-        _originalPrices = cloner.Clone(templateTable.Prices)!;
-        Console.WriteLine($"[Item Valuation] Updated {_itemsUpdated} items in {time} ms");
-        _itemsUpdated = 0;
+        Console.WriteLine($"[Item Valuation] Updated {itemsUpdated} items in {sw.ElapsedMilliseconds} ms");
     }
 
     private TraderPriceTableDetails? GetHighestTraderPriceRouble(MongoId itemId)
@@ -339,7 +408,7 @@ public class ItemValuationOnLoad(
         return _highestTraderPriceItems.TryGetValue(itemId, out var highestTraderPriceItemDetails) ? highestTraderPriceItemDetails : null;
     }
 
-    private void FinalizeItemAndLocales(double? price, bool availableOnFlea, MongoId itemId, TraderPriceTableDetails traderPrice, bool perSlotDescription = false)
+    private void FinalizeItemAndLocales(Dictionary<string, string> localeOverrides, double? price, bool availableOnFlea, MongoId itemId, TraderPriceTableDetails traderPrice, bool perSlotDescription = false)
     {
         
         if (!_originalLocales.TryGetValue($"{itemId} Description", out var originalDescription) &&
@@ -349,62 +418,40 @@ public class ItemValuationOnLoad(
             return;
         }
         
-        foreach (var (locale, entry) in localeTable.Global)
+        var priceType = perSlotDescription ? "Per Slot:" : "Total:";
+        
+        var fleaText = availableOnFlea
+            ? "<color=#17751b>Not Flea Banned</color>"
+            : "<color=#751717>Flea Banned</color>";
+        
+        var traderText = traderPrice is not null
+            ? $"\nTotal: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}"
+            : "";
+        
+        var newDescription =
+            modConfig.UseTraderPriceColours && traderPrice.TraderPrice > 0
+                ? $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.TraderName}\n {fleaText} \n\n {originalDescription}"
+                : $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}\n {fleaText} \n\n {originalDescription}";
+
+        localeOverrides[$"{itemId} Description"] = newDescription;
+
+        if (!itemHelper.IsOfBaseclass(itemId, BaseClasses.AMMO) || !modConfig.DamageAndPenStatsInName) return;
+
+        var ammoDetails = itemHelper.GetItem(itemId);
+        if (!ammoDetails.Key || ammoDetails.Value is null) return;
+
+        var damage = ammoDetails.Value.Properties.Damage;
+        var penetration = ammoDetails.Value.Properties.PenetrationPower;
+        var nameKey = $"{itemId} Name";
+        if (_originalLocales.TryGetValue(nameKey, out var originalName))
         {
-            var priceType = perSlotDescription ? "Per Slot:" : "Total:";
-            
-            var fleaText = availableOnFlea
-                ? "<color=#17751b>Not Flea Banned</color>"
-                : "<color=#751717>Flea Banned</color>";
-            
-            var traderText = traderPrice is not null
-                ? $"\nTotal: {ConvertToRoubles(traderPrice.TraderPrice)} @ {traderPrice.TraderName}"
-                : "";
-            
-            var newDescription =
-                modConfig.UseTraderPriceColours && traderPrice.TraderPrice > 0
-                    ? $"{priceType} {ConvertToRoubles(price)} @ {traderPrice.TraderName}\n {fleaText} \n\n {originalDescription}"
-                    : $"{priceType} {ConvertToRoubles(price)} @ Flea {traderText}\n {fleaText} \n\n {originalDescription}";
+            localeOverrides[nameKey] = $"{originalName} <color=#808080>[{damage}/{penetration}]</color>";
+        }
 
-            entry.AddTransformer(transformer =>
-            {
-                transformer[$"{itemId} Description"] = newDescription;
-
-                return transformer;
-            });
-
-            if (itemHelper.IsOfBaseclass(itemId, BaseClasses.AMMO) && modConfig.DamageAndPenStatsInName)
-            {
-                var ammoDetails = itemHelper.GetItem(itemId);
-                if (ammoDetails.Key.Equals(true))
-                {
-                    var damage = ammoDetails.Value.Properties.Damage;
-                    var penetration = ammoDetails.Value.Properties.PenetrationPower;
-                    var originalName = _originalLocales[$"{itemId} Name"];
-                    var newName = $"{originalName} <color=#808080>[{damage}/{penetration}]</color>";
-                    
-                    entry.AddTransformer(transformer =>
-                    {
-                        transformer[$"{itemId} Name"] = newName;
-
-                        return transformer;
-                    });
-
-                    if (modConfig.DamageAndPenStatsInShortNameWarningTiny)
-                    {
-                        var originalShortName = _originalLocales[$"{itemId} ShortName"];
-                        var newShortName = $"<sup><color=#808080>[{damage}/{penetration}]</color></sup> {originalShortName}";
-                        
-                        
-                        entry.AddTransformer(transformer =>
-                        {
-                            transformer[$"{itemId} ShortName"] = newShortName;
-
-                            return transformer;
-                        });
-                    }
-                }
-            }
+        var shortNameKey = $"{itemId} ShortName";
+        if (modConfig.DamageAndPenStatsInShortNameWarningTiny && _originalLocales.TryGetValue(shortNameKey, out var originalShortName))
+        {
+            localeOverrides[shortNameKey] = $"<sup><color=#808080>[{damage}/{penetration}]</color></sup> {originalShortName}";
         }
     }
 

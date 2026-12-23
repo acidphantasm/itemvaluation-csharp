@@ -53,4 +53,6 @@ public class ItemValuationModConfig
     public string VeryGoodColour { get; set; } = "#590b5e";
     public string ExceptionalColour { get; set; } = "#5e470b";
     public string FleaBannedColour { get; set; } = "#660415";
+
+    internal ItemValuationModConfig Copy() => (ItemValuationModConfig)MemberwiseClone();
 }

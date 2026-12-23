@@ -1,0 +1,122 @@
+.mod-settings {
+    --settings-border: var(--spt-border, #27272a);
+    --settings-muted: var(--spt-text-muted, #a1a1aa);
+    --settings-accent: var(--spt-accent, #facc15);
+    --settings-on-accent: #0b0b0e;
+    --settings-padding: clamp(1rem, 3vw, 1.5rem);
+    align-items: center;
+}
+
+.mod-settings .settings-header,
+.mod-settings .settings-card {
+    width: min(100%, 46rem);
+}
+
+.mod-settings .settings-card {
+    overflow: hidden;
+    border: 1px solid var(--settings-border);
+    border-radius: 10px;
+    background: #111115;
+}
+
+.mod-settings .settings-title {
+    margin: 0;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+}
+
+.mod-settings .settings-section {
+    padding-inline: var(--settings-padding);
+}
+
+.mod-settings .settings-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    padding-block: 1.125rem;
+}
+
+.mod-settings .settings-row + .settings-row {
+    border-top: 1px solid var(--settings-border);
+}
+
+.mod-settings .settings-label {
+    font-weight: 600;
+}
+
+.mod-settings .settings-description,
+.mod-settings .settings-note {
+    margin: 0;
+    color: var(--settings-muted);
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.mod-settings .settings-description {
+    margin-top: 0.25rem;
+}
+
+.mod-settings .settings-control {
+    min-width: 0;
+    justify-self: end;
+}
+
+.mod-settings .settings-control-numeric {
+    width: 9rem;
+}
+
+.mod-settings .settings-control-numeric .mud-input-control {
+    margin: 0;
+}
+
+.mod-settings .settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 1rem var(--settings-padding);
+    border-top: 1px solid var(--settings-border);
+    background: #0e0e11;
+}
+
+.mod-settings .settings-actions .settings-save {
+    min-height: 2.75rem;
+    margin-inline-start: auto;
+    padding-inline: 1rem;
+    border-radius: 0.625rem;
+    font-weight: 700;
+    text-transform: none;
+}
+
+.mod-settings .settings-actions .settings-save:not(:disabled) {
+    background-color: var(--settings-accent);
+    color: var(--settings-on-accent);
+}
+
+.mod-settings .settings-actions .settings-save:not(:disabled):hover {
+    background-color: #fde047;
+}
+
+.mod-settings .settings-actions .settings-save:focus-visible {
+    outline: 2px solid var(--settings-accent);
+    outline-offset: 4px;
+}
+
+.mod-settings .settings-actions .settings-save:disabled {
+    background-color: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-secondary);
+}
+
+@media (max-width: 480px) {
+    .mod-settings .settings-row {
+        grid-template-columns: 1fr;
+    }
+
+    .mod-settings .settings-control {
+        justify-self: start;
+    }
+}

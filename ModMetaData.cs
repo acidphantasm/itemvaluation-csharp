@@ -1,8 +1,9 @@
 ﻿namespace ItemValuation;
 
 using SPTarkov.Server.Core.Models.Spt.Mod;
+using SPTarkov.Server.Web;
 
-public record ModMetadata : IModMetadata
+public record ModMetadata : IModMetadata, IModBlazorMetadata
 {
     public string ModGuid { get; init; } = "com.acidphantasm.itemvaluation";
     public string Name { get; init; } = "Item Valuation";
@@ -14,5 +15,8 @@ public record ModMetadata : IModMetadata
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
     public string? Url { get; init; }
     public bool HasPrepatcher { get; init; }
-    public string? License { get; init; } = "MIT";
+    public string? WWWRootUrl { get; init; }
+    public string? HomePage { get; init; } = "/itemvaluation";
+    public string? HomePageDescription { get; init; } = "Configure item value thresholds, colours and labels.";
+    public string License { get; init; } = "MIT";
 }
