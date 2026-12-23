@@ -63,7 +63,7 @@
                 <div class="settings-row">
                     <div class="settings-label">Ammo short-name size</div>
                     <div class="settings-control settings-control-numeric">
-                        <MudNumericField T="int" aria-label="Ammo short-name size in percent" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="%" Min="1" Max="100" @bind-Value="_draft.AmmoShortNameSizePercent" Disabled="_saving" />
+                        <MudNumericField T="int" aria-label="Ammo short-name size in percent" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="%" Min="1" Max="100" @bind-Value="_draft.AmmoShortNameSizePercent" Disabled="@(_saving || !_draft.DamageAndPenStatsInShortNameWarningTiny)" />
                     </div>
                 </div>
                 @Toggle("Colour ammo", _draft.ColourAmmo, value => _draft.ColourAmmo = value)
